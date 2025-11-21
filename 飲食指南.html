@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>食材含鉀量查詢 V7.2</title>
+    <style>
+        body {
+            font-family: "Microsoft JhengHei", "Heiti TC", sans-serif;
+            background-color: #fff8f0;
+            display: flex;
+            justify-content: center;
+            padding: 20px;
+            margin: 0;
+            color: #5d4037;
+            min-height: 100vh; /* 確保高度足夠 */
+            box-sizing: border-box;
+        }
+        /* 讓所有元素都包含內邊距計算，避免跑版 */
+        *, *::before, *::after {
+            box-sizing: border-box;
+        }
+
+        .container {
+            background-color: white;
+            width: 100%;
+            max-width: 600px;
+            padding: 30px;
+            border-radius: 30px;
+            box-shadow: 0 15px 35px rgba(211, 84, 0, 0.1);
+            border: 1px solid #ffe0b2;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        /* === 頂部插畫區 === */
+        .illustration-header {
+            text-align: center;
+            margin-bottom: 20px;
+            position: relative;
+            height: 140px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            flex-shrink: 0; /* 防止插圖被壓扁 */
+        }
+        @keyframes float {
+            0%, 100% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(-8px) rotate(2deg); }
+        }
+        .svg-pot {
+            width: 120px;
+            height: auto;
+            filter: drop-shadow(0 5px 5px rgba(0,0,0,0.1));
+            margin-bottom: 10px;
+        }
+        .svg-veggie-1 {
+            width: 40px;
+            position: absolute;
+            top: 10px;
+            left: 35%;
+            animation: float 3s ease-in-out infinite;
+        }
+        .svg-veggie-2 {
+            width: 35px;
+            position: absolute;
+            top: 20px;
+            right: 35%;
+            transform: rotate(-15deg); /* 固定角度 */
+        }
+
+        h2 {
+            color: #e65100;
+            margin: 10px 0 0 0;
+            font-size: 28px;
+            font-weight: 800;
+        }
+
+        /* === 搜尋框 === */
+        .search-box {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            position: sticky;
+            top: 0;
+            background: rgba(255, 255, 255, 0.98); /* 提高不透明度 */
+            padding: 10px 0;
+            z-index: 100;
+        }
+        input[type="text"] {
+            flex: 1; /* 佔滿剩餘空間 */
+            padding: 15px 20px;
+            border: 2px solid #ffe0b2;
+            border-radius: 50px;
+            font-size: 16px;
+            outline: none;
+            color: #5d4037;
+            background-color: #fffbf7;
+            transition: all 0.3s;
+            width: 100%; /* 確保寬度 */
+        }
+        input[type="text"]:focus {
+            border-color: #ff9800;
+            background-color: #fff;
+            box-shadow: 0 4px 10px rgba(255, 152, 0, 0.15);
+        }
+        button {
+            padding: 12px 28px;
+            background: linear-gradient(135deg, #ff9800, #f57c00);
+            color: white;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+            box-shadow: 0 4px 10px rgba(245, 124, 0, 0.3);
+            white-space: nowrap; /* 防止按鈕文字換行 */
+            flex-shrink: 0; /* 防止按鈕被壓扁 */
+        }
+        button:hover {
+            transform: translateY(-2px);
+        }
+
+        /* === 手機版專用樣式 (RWD) === */
+        @media (max-width: 480px) {
+            body {
+                padding: 10px; /* 手機版外部留白減少 */
+            }
+            .container {
+                padding: 20px 15px; /* 手機版內部空間減少 */
+            }
+            .search-box {
+                flex-direction: column; /* 改為垂直排列 */
+                gap: 12px;
+            }
+            button {
+                width: 100%; /* 按鈕變全寬 */
+                padding: 14px; /* 按鈕變高好按 */
+                border-radius: 12px; /* 稍微方一點 */
+            }
+            input[type="text"] {
+                border-radius: 12px;
+            }
+            h2 {
+                font-size: 24px; /* 標題稍微縮小 */
+            }
+            .svg-pot {
+                width: 100px; /* 插圖稍微縮小 */
+            }
+        }
+
+        /* === 結果卡片 === */
+        #result {
+            margin-top: 5px;
+            flex: 1; /* 自動填滿空間 */
+            overflow-y: auto;
+            margin-bottom: 20px;
+            padding: 5px;
+        }
+        
+        .card {
+            background: #fff;
+            border: 1px solid #fff3e0;
+            border-left: 4px solid #ffe0b2;
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.02);
+        }
+        
+        .badge {
+            padding: 5px 10px;
+            border-radius: 6px;
+            font-size: 13px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            min-width: 70px;
+            justify-content: center;
+        }
+        
+        .high-k-bg { background-color: #fbe9e7; color: #d84315; border: 1px solid #ffab91; }
+        .mid-k-bg { background-color: #fff8e1; color: #f57f17; border: 1px solid #ffe082; }
+        .low-k-bg { background-color: #e8f5e9; color: #2e7d32; border: 1px solid #a5d6a7; }
+
+        /* === 底部教學區 === */
+        .info-section {
+            border-top: 2px dashed #ffe0b2;
+            padding-top: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        .cooking-tips {
+            background-color: #fffde7;
+            border: 2px solid #fff59d;
+            border-radius: 16px;
+            padding: 20px;
+            position: relative;
+        }
+        .tape {
+            position: absolute;
+            top: -15px;
+            left: 50%;
+            width: 100px;
+            height: 30px;
+            background-color: rgba(255, 224, 130, 0.5);
+            transform: translateX(-50%) rotate(-2deg);
+        }
+
+        .cooking-tips h3 {
+            margin: 0 0 15px 0;
+            color: #f9a825;
+            font-size: 18px;
+        }
+        .cooking-tips ul {
+            padding-left: 20px;
+            color: #795548;
+            line-height: 1.6;
+            font-size: 14px;
+        }
+        .cooking-tips li { margin-bottom: 10px; }
+        .cooking-tips strong { color: #e65100; }
+
+        .legend-box {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            font-size: 12px;
+            color: #8d6e63;
+            flex-wrap: wrap; /* 允許換行 */
+        }
+        .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 5px;}
+
+        .empty-state {
+            text-align: center;
+            padding: 40px 0;
+            color: #a1887f;
+        }
+        .svg-empty {
+            width: 80px;
+            opacity: 0.6;
+            margin-bottom: 10px;
+        }
+
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="illustration-header">
+        <svg class="svg-veggie-1" viewBox="0 0 50 50" xmlns="http://www.w3.org/2000/svg">
+            <path d="M25 45 C 15 35, 10 20, 15 10 L 35 10 C 40 20, 35 35, 25 45 Z" fill="#FF7043"/>
+            <path d="M15 10 L 10 2, M 25 10 L 25 0, M 35 10 L 40 2" stroke="#66BB6A" stroke-width="3" fill="none"/>
+        </svg>
+        <svg class="svg-veggie-2" viewBox="0 0 50 50" xmlns="http://www.w3.org/2000/svg">
+            <path d="M25 45 Q 5 25 25 5 Q 45 25 25 45 Z" fill="#9CCC65"/>
+            <path d="M25 5 L 25 45" stroke="#FFF" stroke-width="1" opacity="0.5"/>
+        </svg>
+        <svg class="svg-pot" viewBox="0 0 100 80" xmlns="http://www.w3.org/2000/svg">
+            <path d="M10 30 Q 10 70 50 70 Q 90 70 90 30 Z" fill="#FF9800"/>
+            <path d="M15 30 Q 50 10 85 30 Z" fill="#F57C00"/>
+            <rect x="45" y="15" width="10" height="8" rx="2" fill="#5D4037"/>
+            <path d="M10 35 L 2 35 Q 0 40 2 45 L 10 45 Z" fill="#FF9800"/>
+            <path d="M90 35 L 98 35 Q 100 40 98 45 L 90 45 Z" fill="#FF9800"/>
+        </svg>
+
+        <h2>食材含鉀量查詢</h2>
+    </div>
+    
+    <div class="search-box">
+        <input type="text" id="searchInput" placeholder="例如: 香蕉, 菠菜, 奇異果...">
+        <button onclick="searchFood()">查詢</button>
+    </div>
+
+    <div class="stats" id="dbCount" style="text-align: right; color:#ccc; font-size:12px; margin-bottom:5px;"></div>
+
+    <div id="result">
+        <div class="empty-state">
+            <svg class="svg-empty" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="40" cy="40" r="25" stroke="#D7CCC8" stroke-width="5" fill="none"/>
+                <line x1="60" y1="60" x2="85" y2="85" stroke="#D7CCC8" stroke-width="8" stroke-linecap="round"/>
+            </svg>
+            <p>請輸入食材名稱<br><small>試試看「水果」或「青菜」</small></p>
+        </div>
+    </div>
+
+    <div class="info-section">
+        
+        <div class="legend-box">
+            <div><span class="dot" style="background:#66bb6a"></span>低鉀 &lt;200</div>
+            <div><span class="dot" style="background:#fbc02d"></span>中鉀 200-300</div>
+            <div><span class="dot" style="background:#e64a19"></span>高鉀 &gt;300</div>
+        </div>
+
+        <div class="cooking-tips">
+            <div class="tape"></div>
+            <h3>📖 飲食與烹飪衛教筆記</h3>
+            <ul>
+                <li>🍜 <strong>主食聰明選：</strong> 白飯、米粉、冬粉、粄條、烏龍麵通常是「低鉀」的優良澱粉來源；反而糙米、燕麥、紅豆綠豆鉀含量較高。</li>
+                <li>🔪 <strong>蔬菜去鉀法：</strong> 烹調前將蔬菜切小段，用清水浸泡 30 分鐘，或滾水汆燙 3-5 分鐘後倒掉湯汁，可減少 30-50% 的鉀。</li>
+                <li>🥣 <strong>湯汁是高鉀地雷：</strong> 鉀離子易溶於水，火鍋湯、菜湯、肉湯含鉀量極高；麵輪、凍豆腐、豆皮極易吸湯，建議擠乾或不喝湯。</li>
+                <li>🍟 <strong>小心加工與零食：</strong> 洋芋片、薯條鉀含量驚人；香腸、素肉鬆等加工品鈉鉀皆高，請盡量避免。</li>
+                <li>🚫 <strong>低鈉鹽與調味：</strong> 「低鈉鹽」是用鉀來取代鈉，鉀含量極高，腎友絕對不宜。</li>
+            </ul>
+        </div>
+
+        <div style="font-size:12px; color:#bcaaa4; text-align:center; line-height:1.5;">
+            ⚠️ 數據僅供參考，實際數值因品種、季節與加工方式而異。<br>腎臟病友請務必遵照醫師或營養師指示飲食。
+        </div>
+    </div>
+</div>
+
+<script>
+    // 完整資料庫 (保持 V7.0 的豐富內容)
+    const foodDatabase = [
+        // === 精緻澱粉/加工澱粉 ===
+        { name: "白飯", k: 26 }, { name: "米粉(濕)", k: 20 }, { name: "冬粉(乾)", k: 10 },
+        { name: "粄條", k: 15 }, { name: "烏龍麵", k: 30 }, { name: "油麵", k: 60 },
+        { name: "意麵", k: 80 }, { name: "白吐司", k: 100 }, { name: "饅頭", k: 100 },
+        { name: "麵包(菠蘿)", k: 120 }, { name: "水餃皮", k: 130 }, { name: "蘿蔔糕", k: 140 },
+        { name: "蘇打餅乾", k: 140 }, { name: "油條", k: 90 }, { name: "湯圓(無餡)", k: 50 },
+        { name: "洋芋片", k: 1200 }, { name: "薯條", k: 500 }, { name: "泡麵(麵體)", k: 130 },
+
+        // === 五穀根莖/雜糧 ===
+        { name: "糙米飯", k: 100 }, { name: "燕麥", k: 390 }, { name: "地瓜(黃肉)", k: 280 },
+        { name: "地瓜(紅肉)", k: 300 }, { name: "馬鈴薯", k: 420 }, { name: "芋頭", k: 500 },
+        { name: "玉米", k: 260 }, { name: "紅豆", k: 1200 }, { name: "綠豆", k: 1100 },
+        { name: "山藥", k: 500 }, { name: "菱角", k: 426 }, { name: "栗子", k: 480 },
+        { name: "蓮子", k: 580 }, { name: "薏仁", k: 120 }, { name: "紅藜", k: 2000 },
+        { name: "小米", k: 230 }, { name: "蕎麥", k: 400 }, { name: "荸薺", k: 460 },
+
+        // === 豆製品/素料 ===
+        { name: "黑豆", k: 1500 }, { name: "黃豆", k: 1600 }, { name: "毛豆", k: 600 },
+        { name: "傳統豆腐", k: 150 }, { name: "嫩豆腐", k: 130 }, { name: "豆干", k: 230 },
+        { name: "豆漿", k: 120 }, { name: "腐竹(豆皮)", k: 800 }, { name: "味噌", k: 200 },
+        { name: "納豆", k: 700 }, { name: "臭豆腐", k: 280 }, { name: "素肉鬆", k: 1100 }, 
+        { name: "素火腿", k: 350 }, { name: "素香腸", k: 300 }, { name: "麵輪", k: 200 }, 
+        { name: "炸豆包", k: 380 }, { name: "百頁豆腐", k: 180 }, { name: "凍豆腐", k: 160 }, 
+
+        // === 葉菜類 ===
+        { name: "茼蒿", k: 460 }, { name: "菠菜", k: 510 }, { name: "地瓜葉", k: 400 }, 
+        { name: "空心菜", k: 330 }, { name: "紅莧菜", k: 507 }, { name: "白莧菜", k: 580 }, 
+        { name: "川七", k: 540 }, { name: "青江菜", k: 220 }, { name: "高麗菜", k: 180 }, 
+        { name: "大白菜", k: 160 }, { name: "小白菜", k: 260 }, { name: "花椰菜", k: 270 }, 
+        { name: "青花菜", k: 340 }, { name: "芹菜", k: 320 }, { name: "韭菜", k: 300 }, 
+        { name: "芥藍菜", k: 350 }, { name: "A菜", k: 280 }, { name: "大陸妹", k: 250 }, 
+        { name: "美生菜", k: 150 }, { name: "龍鬚菜", k: 230 }, { name: "九層塔", k: 450 }, 
+        { name: "香菜", k: 500 }, { name: "黃豆芽", k: 230 }, { name: "綠豆芽", k: 80 }, 
+        { name: "苜蓿芽", k: 360 }, { name: "蔥", k: 240 }, { name: "蒜頭", k: 500 }, 
+        { name: "油菜", k: 220 },
+
+        // === 瓜果/根莖蔬菜 ===
+        { name: "苦瓜", k: 260 }, { name: "絲瓜", k: 120 }, { name: "冬瓜", k: 97 },
+        { name: "小黃瓜", k: 150 }, { name: "大黃瓜", k: 160 }, { name: "南瓜", k: 340 },
+        { name: "茄子", k: 220 }, { name: "青椒", k: 180 }, { name: "甜椒", k: 230 },
+        { name: "洋蔥", k: 150 }, { name: "白蘿蔔", k: 160 }, { name: "紅蘿蔔", k: 290 },
+        { name: "竹筍", k: 300 }, { name: "蘆筍", k: 280 }, { name: "牛蒡", k: 370 }, 
+        { name: "筊白筍", k: 200 }, { name: "玉米筍", k: 210 }, { name: "秋葵", k: 220 }, 
+        { name: "四季豆", k: 200 }, { name: "蓮藕", k: 300 }, { name: "薑", k: 350 },
+        
+        // === 菇類 ===
+        { name: "香菇(乾)", k: 1500 }, { name: "香菇(鮮)", k: 260 }, { name: "金針菇", k: 350 },
+        { name: "杏鮑菇", k: 270 }, { name: "木耳", k: 50 }, { name: "秀珍菇", k: 350 },
+        { name: "洋菇", k: 350 }, { name: "鴻喜菇", k: 300 }, { name: "草菇", k: 500 },
+        
+        // === 水果 ===
+        { name: "香蕉", k: 368 }, { name: "奇異果", k: 290 }, { name: "釋迦", k: 390 },
+        { name: "哈密瓜", k: 300 }, { name: "榴槤", k: 450 }, { name: "酪梨", k: 485 },
+        { name: "番茄", k: 217 }, { name: "聖女番茄", k: 260 }, { name: "芭樂", k: 176 },
+        { name: "柳丁", k: 150 }, { name: "橘子", k: 160 }, { name: "蘋果", k: 110 },
+        { name: "葡萄", k: 120 }, { name: "蓮霧", k: 100 }, { name: "水梨", k: 130 },
+        { name: "西瓜", k: 112 }, { name: "鳳梨", k: 140 }, { name: "木瓜", k: 190 },
+        { name: "芒果", k: 160 }, { name: "草莓", k: 180 }, { name: "檸檬", k: 140 },
+        { name: "龍眼", k: 260 }, { name: "荔枝", k: 180 }, { name: "百香果", k: 200 },
+        { name: "柚子", k: 140 }, { name: "火龍果", k: 220 }, { name: "椰子汁", k: 700 },
+        
+        // === 葷食/其他 ===
+        { name: "雞胸肉", k: 330 }, { name: "雞腿肉", k: 260 }, { name: "豬肉", k: 300 },
+        { name: "牛肉", k: 340 }, { name: "雞蛋", k: 130 }, { name: "蛋白", k: 15 },
+        { name: "鮭魚", k: 360 }, { name: "鱈魚", k: 330 }, { name: "吳郭魚", k: 300 },
+        { name: "蝦仁", k: 230 }, { name: "蛤蜊", k: 110 }, { name: "牡蠣", k: 200 },
+        { name: "牛奶", k: 150 }, { name: "優格", k: 150 }, { name: "起司", k: 80 }, 
+        { name: "堅果", k: 730 }, { name: "咖啡", k: 65 }, { name: "茶", k: 20 }, 
+        { name: "低鈉鹽", k: 26000 }, { name: "醬油", k: 400 }, { name: "番茄醬", k: 390 },
+        { name: "酵母粉", k: 2000 }, { name: "小麥胚芽", k: 1000 }
+    ];
+
+    document.getElementById("dbCount").innerText = `📦 資料庫已收錄 ${foodDatabase.length} 項食材`;
+
+    function searchFood() {
+        const input = document.getElementById("searchInput").value.trim().toLowerCase();
+        const resultDiv = document.getElementById("result");
+        
+        if (input === "") {
+            resultDiv.innerHTML = `
+                <div class="empty-state">
+                    <svg class="svg-empty" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+                        <circle cx="40" cy="40" r="25" stroke="#D7CCC8" stroke-width="5" fill="none"/>
+                        <line x1="60" y1="60" x2="85" y2="85" stroke="#D7CCC8" stroke-width="8" stroke-linecap="round"/>
+                    </svg>
+                    <p>請輸入食材名稱</p>
+                </div>`;
+            return;
+        }
+
+        const results = foodDatabase.filter(item => item.name.includes(input));
+
+        if (results.length === 0) {
+            resultDiv.innerHTML = `
+                <div class="empty-state">
+                    <p style="font-size:24px;">🥦❓</p>
+                    <p style="color: #d84315;">找不到 "${input}"</p>
+                    <p style="font-size:14px;">請嘗試更簡單的關鍵字</p>
+                </div>`;
+            return;
+        }
+
+        results.sort((a, b) => {
+            if (a.name === input) return -1;
+            if (b.name === input) return 1;
+            return 0;
+        });
+
+        let html = "";
+        results.forEach(item => {
+            let badgeClass = "";
+            let badgeText = "";
+            let iconSvg = "";
+            
+            if (item.k > 300) {
+                badgeClass = "high-k-bg";
+                badgeText = "高鉀";
+                iconSvg = `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>`;
+            } else if (item.k >= 200) {
+                badgeClass = "mid-k-bg";
+                badgeText = "中鉀";
+                iconSvg = `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="19" r="2"/><path d="M10 3h4v12h-4z"/></svg>`;
+            } else {
+                badgeClass = "low-k-bg";
+                badgeText = "低鉀";
+                iconSvg = `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>`;
+            }
+
+            html += `
+                <div class="card">
+                    <div>
+                        <strong style="font-size:18px; color:#5d4037;">${item.name}</strong>
+                        <div style="font-size:14px; color:#8d6e63; margin-top:5px;">
+                            含鉀量: <strong>${item.k}</strong> mg
+                        </div>
+                    </div>
+                    <div class="badge ${badgeClass}">
+                        ${iconSvg} ${badgeText}
+                    </div>
+                </div>
+            `;
+        });
+
+        resultDiv.innerHTML = html;
+    }
+
+    document.getElementById("searchInput").addEventListener("keypress", function(event) {
+        if (event.key === "Enter") {
+            searchFood();
+        }
+    });
+</script>
+
+</body>
+</html>
